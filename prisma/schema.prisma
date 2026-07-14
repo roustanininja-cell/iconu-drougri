@@ -1,0 +1,252 @@
+// ============================================================================
+// ICONU Drougri — Schéma de base de données (PostgreSQL)
+// Gère : utilisateurs, employés, matériel, catégories, prêts, maintenance
+// et l'historique complet des actions (ActivityLog).
+// ============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Rôles applicatifs
+// ADMIN        : accès complet (utilisateurs, tout module, paramètres)
+// GESTIONNAIRE : gestion du matériel, employés, prêts, maintenance
+// EMPLOYE      : consultation de son propre matériel emprunté uniquement
+// ---------------------------------------------------------------------------
+enum Role {
+  ADMIN
+  GESTIONNAIRE
+  EMPLOYE
+}
+
+enum MaterialStatus {
+  DISPONIBLE
+  EMPRUNTE
+  EN_MAINTENANCE
+  HORS_SERVICE
+  RETIRE
+}
+
+enum LoanStatus {
+  EN_COURS
+  RETOURNE
+  EN_RETARD
+}
+
+enum MaintenanceStatus {
+  PLANIFIEE
+  EN_COURS
+  TERMINEE
+  ANNULEE
+}
+
+enum ActivityAction {
+  CREATION
+  MODIFICATION
+  SUPPRESSION
+  ATTRIBUTION
+  RETOUR
+  MAINTENANCE
+  CONNEXION
+  DECONNEXION
+}
+
+enum ActivityEntity {
+  MATERIEL
+  EMPLOYE
+  CATEGORIE
+  PRET
+  MAINTENANCE
+  UTILISATEUR
+}
+
+// ---------------------------------------------------------------------------
+// Modèles requis par l'adapter Prisma de NextAuth (comptes liés, jetons
+// de vérification pour la réinitialisation de mot de passe).
+// ---------------------------------------------------------------------------
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+// ---------------------------------------------------------------------------
+// Utilisateurs (comptes ayant accès à l'application)
+// ---------------------------------------------------------------------------
+model User {
+  id           String    @id @default(cuid())
+  name         String
+  email        String    @unique
+  passwordHash String
+  role         Role      @default(EMPLOYE)
+  image        String?
+  employeeId   String?   @unique
+  employee     Employee? @relation(fields: [employeeId], references: [id])
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  activityLogs ActivityLog[]
+
+  @@map("users")
+}
+
+// ---------------------------------------------------------------------------
+// Employés
+// ---------------------------------------------------------------------------
+model Employee {
+  id         String   @id @default(cuid())
+  firstName  String
+  lastName   String
+  position   String // Fonction
+  department String // Service
+  phone      String?
+  email      String   @unique
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user  User?
+  loans Loan[]
+
+  @@index([lastName, firstName])
+  @@map("employees")
+}
+
+// ---------------------------------------------------------------------------
+// Catégories de matériel
+// ---------------------------------------------------------------------------
+model Category {
+  id        String   @id @default(cuid())
+  name      String   @unique // Informatique, Réseau, Mobilier, Outillage, Véhicules, Autres...
+  icon      String? // nom d'icône Lucide
+  color     String? // couleur d'accent hex
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  materials Material[]
+
+  @@map("categories")
+}
+
+// ---------------------------------------------------------------------------
+// Matériel
+// ---------------------------------------------------------------------------
+model Material {
+  id           String         @id @default(cuid())
+  name         String
+  reference    String         @unique
+  categoryId   String
+  category     Category       @relation(fields: [categoryId], references: [id])
+  brand        String?
+  serialNumber String?        @unique
+  status       MaterialStatus @default(DISPONIBLE)
+  location     String?
+  purchaseDate DateTime?
+  warrantyEnd  DateTime?
+  value        Decimal?       @db.Decimal(10, 2)
+  description  String?        @db.Text
+  photoUrl     String?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  loans        Loan[]
+  maintenances Maintenance[]
+
+  @@index([status])
+  @@index([categoryId])
+  @@map("materials")
+}
+
+// ---------------------------------------------------------------------------
+// Prêts de matériel
+// ---------------------------------------------------------------------------
+model Loan {
+  id               String     @id @default(cuid())
+  materialId       String
+  material         Material   @relation(fields: [materialId], references: [id])
+  employeeId       String
+  employee         Employee   @relation(fields: [employeeId], references: [id])
+  checkoutDate     DateTime   @default(now()) // Date de sortie
+  expectedReturnAt DateTime // Date de retour prévue
+  returnedAt       DateTime? // Date de retour réelle
+  signatureUrl     String? // Signature (image/base64 ou URL)
+  status           LoanStatus @default(EN_COURS)
+  notes            String?    @db.Text
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  @@index([status])
+  @@index([materialId])
+  @@index([employeeId])
+  @@map("loans")
+}
+
+// ---------------------------------------------------------------------------
+// Maintenance / réparations
+// ---------------------------------------------------------------------------
+model Maintenance {
+  id          String            @id @default(cuid())
+  materialId  String
+  material    Material          @relation(fields: [materialId], references: [id])
+  issue       String            @db.Text // panne déclarée
+  plannedDate DateTime?
+  completedAt DateTime?
+  cost        Decimal?          @db.Decimal(10, 2)
+  technician  String?
+  status      MaintenanceStatus @default(PLANIFIEE)
+  notes       String?           @db.Text
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@index([status])
+  @@index([materialId])
+  @@map("maintenance")
+}
+
+// ---------------------------------------------------------------------------
+// Historique des actions (journal d'activité, généré automatiquement)
+// ---------------------------------------------------------------------------
+model ActivityLog {
+  id         String         @id @default(cuid())
+  userId     String?
+  user       User?          @relation(fields: [userId], references: [id])
+  action     ActivityAction
+  entity     ActivityEntity
+  entityId   String?
+  entityName String? // libellé lisible (ex: nom du matériel) pour affichage rapide
+  details    String?        @db.Text
+  createdAt  DateTime       @default(now())
+
+  @@index([entity])
+  @@index([createdAt])
+  @@map("activity_logs")
+}

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">iconu-drougri</string>
+    <string name="title_activity_main">iconu-drougri</string>
+    <string name="package_name">com.Drougri.app</string>
+    <string name="custom_url_scheme">com.Drougri.app</string>
+</resources>

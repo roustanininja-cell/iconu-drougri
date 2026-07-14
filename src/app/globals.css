@@ -1,0 +1,76 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ==========================================================================
+   ICONU Drougri — Styles globaux
+   Palette : blanc / bleu principal (#0F62FE) / gris clair.
+   Design minimaliste inspiré des outils professionnels (Notion, Linear).
+   ========================================================================== */
+
+@layer base {
+  html {
+    @apply scroll-smooth;
+  }
+
+  body {
+    @apply bg-surface-muted text-slate-800 antialiased;
+    @apply dark:bg-dark-bg dark:text-slate-100;
+  }
+
+  ::selection {
+    @apply bg-primary-200 text-primary-900;
+  }
+
+  /* Focus clavier visible partout, pour l'accessibilité */
+  :focus-visible {
+    @apply outline-none ring-2 ring-primary-500 ring-offset-2 ring-offset-white dark:ring-offset-dark-bg;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background-color: #cbd5e1;
+    border-radius: 999px;
+  }
+  .dark ::-webkit-scrollbar-thumb {
+    background-color: #2a3a54;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-surface-border bg-white shadow-soft dark:border-dark-border dark:bg-dark-surface;
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-primary-500 px-4 py-2.5 text-sm font-medium text-white
+    transition-colors hover:bg-primary-600 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-surface-border bg-white px-4 py-2.5 text-sm font-medium
+    text-slate-700 transition-colors hover:bg-surface-muted dark:border-dark-border dark:bg-dark-surface dark:text-slate-200 dark:hover:bg-white/5;
+  }
+
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-slate-600
+    transition-colors hover:bg-surface-muted dark:text-slate-300 dark:hover:bg-white/5;
+  }
+
+  .input-field {
+    @apply w-full rounded-xl border border-surface-border bg-white px-3.5 py-2.5 text-sm text-slate-800 placeholder:text-slate-400
+    transition-shadow focus:border-primary-500 dark:border-dark-border dark:bg-dark-surface dark:text-slate-100;
+  }
+
+  .label-field {
+    @apply mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300;
+  }
+}
